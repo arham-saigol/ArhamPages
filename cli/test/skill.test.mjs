@@ -24,13 +24,14 @@ test("Arham Pages skill triggers for browser artifacts and publishes by default"
   assert.match(skill, /local file, says not to publish, or says local-only/u);
 });
 
-test("Arham Pages skill exposes four explicit themes and defaults to Dark", async () => {
+test("Arham Pages skill exposes five explicit themes and defaults to Dark", async () => {
   const skill = await readFile(skillPath, "utf8");
   for (const [theme, reference] of [
     ["Dark", "dark.html"],
     ["Light", "light.html"],
     ["Linear", "linear.html"],
     ["Notion", "notion.html"],
+    ["Raycast", "raycast.html"],
   ]) {
     assert.match(skill, new RegExp(`\\*\\*${theme}\\*\\*[^\\n]+${reference.replace(".", "\\.")}`, "u"));
   }
@@ -49,9 +50,9 @@ test("Arham Pages skill defines pull-edit-update and accurate revision naming", 
   assert.match(skill, /current name no longer describes the page accurately/u);
 });
 
-test("all four theme references pass the bundled HTML validator", async () => {
+test("all five theme references pass the bundled HTML validator", async () => {
   const validator = join(skillRoot, "scripts", "validate-html.mjs");
-  for (const reference of ["dark.html", "light.html", "linear.html", "notion.html"]) {
+  for (const reference of ["dark.html", "light.html", "linear.html", "notion.html", "raycast.html"]) {
     const referencePath = join(skillRoot, "references", reference);
     const html = await readFile(referencePath, "utf8");
     assert.match(html, /@media\(max-width:/u);
@@ -62,10 +63,11 @@ test("all four theme references pass the bundled HTML validator", async () => {
     assert.equal(stderr, "");
   }
   assert.match(await readFile(join(skillRoot, "references", "notion.html"), "utf8"), /color-scheme:\s*dark/u);
+  assert.match(await readFile(join(skillRoot, "references", "raycast.html"), "utf8"), /color-scheme:\s*dark/u);
 });
 
-test("Linear and Notion references define visual systems without content or shell assumptions", async () => {
-  for (const reference of ["linear.html", "notion.html"]) {
+test("product-inspired references define visual systems without content or shell assumptions", async () => {
+  for (const reference of ["linear.html", "notion.html", "raycast.html"]) {
     const html = await readFile(join(skillRoot, "references", reference), "utf8");
     for (const section of ["Color", "Typography", "Spacing", "Width", "Surfaces", "Data", "Code", "Responsive", "Access"]) {
       assert.match(html, new RegExp(`>[^<]*${section}[^<]*<`, "iu"));
