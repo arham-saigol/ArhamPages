@@ -3,7 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import worker from "../src/index";
-import { parseUpload } from "../src/storage";
+import { parseUpload, toPageResult } from "../src/storage";
 import type { Env } from "../src/types";
 
 const ownerHeaders = { "x-pages-local-user": "arham@example.com" };
@@ -80,6 +80,26 @@ async function revisionAsset(pageId: string, revision: number, path: string): Pr
     .first<{ storage_key: string }>();
   return row ? testEnv.CONTENT.get(`pages/${pageId}/revisions/${row.storage_key}/${path}`) : null;
 }
+
+describe("page URLs", () => {
+  it("uses the dashboard host accepted by hosted-page routing", () => {
+    const result = toPageResult(
+      {
+        id: "page-id",
+        short_code: "ABC234",
+        name: "Host routing test",
+        pinned: 0,
+        deleting: 0,
+        current_revision: 1,
+        created_at: "2026-07-18T00:00:00.000Z",
+        updated_at: "2026-07-18T00:00:00.000Z",
+      },
+      { ...testEnv, BASE_DOMAIN: "legacy.example.com", DASHBOARD_HOST: "pages.example.com" },
+    );
+
+    expect(result.url).toBe("https://pages.example.com/p/ABC234/");
+  });
+});
 
 describe("Cloudflare Access validation", () => {
   it("accepts only signed assertions with the configured audience and email", async () => {

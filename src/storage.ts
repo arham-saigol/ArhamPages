@@ -187,7 +187,7 @@ export function toPageResult(page: PageRow, env: Env): PageResult {
     name: page.name,
     id: page.id,
     revision: page.current_revision,
-    url: `https://${env.BASE_DOMAIN}/p/${page.short_code}/`,
+    url: `https://${env.DASHBOARD_HOST}/p/${page.short_code}/`,
     pinned: Boolean(page.pinned),
     createdAt: page.created_at,
     updatedAt: page.updated_at,
