@@ -50,7 +50,10 @@ async function collectFolder(root) {
       const stat = await lstat(absolute);
       if (stat.isSymbolicLink()) throw new Error(`Symbolic links are not allowed: ${relative(root, absolute)}`);
       if (stat.isDirectory()) await visit(absolute);
-      else if (stat.isFile()) files.push(absolute);
+      else if (stat.isFile()) {
+        if (files.length >= MAX_FILE_COUNT) throw new Error(`A publish can contain at most ${MAX_FILE_COUNT} files`);
+        files.push({ path: absolute, size: stat.size });
+      }
     }
   }
   await visit(root);
@@ -69,7 +72,7 @@ export async function collectSource(input) {
   if (stat.isFile()) {
     if (extname(absolute).toLowerCase() !== ".html") throw new Error("A single-file publish must use an .html file");
     root = resolve(absolute, "..");
-    paths = [absolute];
+    paths = [{ path: absolute, size: stat.size }];
     single = true;
   } else if (stat.isDirectory()) {
     root = absolute;
@@ -79,15 +82,18 @@ export async function collectSource(input) {
   }
 
   if (!paths.length) throw new Error("The source folder is empty");
-  if (paths.length > MAX_FILE_COUNT) throw new Error(`A publish can contain at most ${MAX_FILE_COUNT} files`);
 
   const files = [];
   let totalBytes = 0;
-  for (const path of paths) {
-    const content = await readFile(path);
+  for (const item of paths) {
+    const { path, size } = item;
     const relativePath = single ? "index.html" : relative(root, path).split(sep).join("/");
+    if (size > MAX_FILE_BYTES) throw new Error(`${relativePath} exceeds the 10 MiB file limit`);
+    totalBytes += size;
+    if (totalBytes > MAX_TOTAL_BYTES) throw new Error("The publish exceeds the 25 MiB total limit");
+    const content = await readFile(path);
     if (content.byteLength > MAX_FILE_BYTES) throw new Error(`${relativePath} exceeds the 10 MiB file limit`);
-    totalBytes += content.byteLength;
+    totalBytes += content.byteLength - size;
     if (totalBytes > MAX_TOTAL_BYTES) throw new Error("The publish exceeds the 25 MiB total limit");
     scanSecrets(relativePath, content);
     files.push({ path: relativePath, content, type: mime(relativePath) });

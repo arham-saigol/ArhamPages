@@ -3,6 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import worker from "../src/index";
+import { parseUpload } from "../src/storage";
 import type { Env } from "../src/types";
 
 const ownerHeaders = { "x-pages-local-user": "arham@example.com" };
@@ -121,6 +122,30 @@ describe("Cloudflare Access validation", () => {
   });
 });
 
+describe("request body limits", () => {
+  it("caps streamed JSON without relying on Content-Length", async () => {
+    const request = new Request("https://pages.arham.im/_pages/api/auth/token", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ padding: "x".repeat(64 * 1024) }),
+    });
+    expect(request.headers.get("content-length")).toBeNull();
+    const response = await worker.fetch(request, testEnv);
+    expect(response.status).toBe(413);
+  });
+
+  it("caps the complete multipart body before parsing non-file fields", async () => {
+    const boundary = "pages-test-boundary";
+    const body = `--${boundary}\r\nContent-Disposition: form-data; name="name"\r\n\r\n${"x".repeat(26 * 1024 * 1024)}\r\n--${boundary}--\r\n`;
+    const request = new Request("https://pages.arham.im/_pages/api/pages", {
+      method: "POST",
+      headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+      body,
+    });
+    await expect(parseUpload(request, true)).rejects.toMatchObject({ status: 413, code: "request_too_large" });
+  });
+});
+
 describe("Arham Pages lifecycle", () => {
   it("validates auth and completes publish, view, update, list, restore, and delete", async () => {
     const denied = await worker.fetch(
@@ -133,6 +158,11 @@ describe("Arham Pages lifecycle", () => {
 
     const { token, tokenId } = await login();
     const bearer = { authorization: `Bearer ${token}` };
+    const previousOwner = await worker.fetch(new Request("https://pages.arham.im/_pages/api/pages", { headers: bearer }), {
+      ...testEnv,
+      OWNER_EMAIL: "replacement@example.com",
+    });
+    expect(previousOwner.status).toBe(401);
     const htmlV1 = '<!doctype html><html><head><link rel="stylesheet" href="assets/site.css"><style>@font-face{font-family:Commit;src:url("/_pages/fonts/CommitMono-400-Regular.otf")}</style></head><body>Revision one</body></html>';
     const cssV1 = "body{color:#d5dce2;background:#0d1319}";
     const published = await run("https://pages.arham.im/_pages/api/pages", {

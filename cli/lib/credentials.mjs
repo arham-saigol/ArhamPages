@@ -33,7 +33,7 @@ async function writeMetadata(metadata) {
   const path = configPath();
   await mkdir(dirname(path), { recursive: true, mode: 0o700 });
   await writeFile(path, `${JSON.stringify(metadata, null, 2)}\n`, { mode: 0o600 });
-  await chmod(path, 0o600).catch(() => {});
+  await chmod(path, 0o600);
 }
 
 export async function saveCredentials({ token, baseUrl }) {

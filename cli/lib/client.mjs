@@ -4,6 +4,12 @@ import { spawn } from "node:child_process";
 import { saveCredentials } from "./credentials.mjs";
 
 const base64url = (value) => Buffer.from(value).toString("base64url");
+const REQUEST_TIMEOUT_MS = 30_000;
+
+function requestSignal(signal) {
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
 
 export function openBrowser(
   url,
@@ -49,11 +55,17 @@ function waitForCallback(server, expectedState) {
       }
       const code = url.searchParams.get("code");
       const state = url.searchParams.get("state");
-      if (!code || state !== expectedState) {
+      if (state !== expectedState) {
         response.writeHead(400, { "content-type": "text/plain; charset=utf-8" }).end("Login state did not match. Return to the terminal and try again.");
+        return;
+      }
+      const authorizationError = url.searchParams.get("error");
+      if (authorizationError || !code) {
+        const message = url.searchParams.get("error_description") || (authorizationError ? "Authorization was denied" : "Login callback did not include an authorization code");
+        response.writeHead(400, { "content-type": "text/plain; charset=utf-8" }).end(message);
         clearTimeout(timer);
         server.close();
-        reject(new Error("Login state did not match"));
+        reject(new Error(message));
         return;
       }
       response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
@@ -86,9 +98,13 @@ export async function login(baseUrl = process.env.PAGES_BASE_URL || "https://pag
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code, verifier, redirectUri }),
+    signal: requestSignal(),
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error?.message || `Login failed with HTTP ${response.status}`);
+  if (![data?.token, data?.tokenId, data?.scope].every((value) => typeof value === "string" && value.trim())) {
+    throw new Error("Login failed because the server returned incomplete authorization details");
+  }
   await saveCredentials({ token: data.token, baseUrl });
   return { tokenId: data.tokenId, scope: data.scope, baseUrl };
 }
@@ -96,7 +112,7 @@ export async function login(baseUrl = process.env.PAGES_BASE_URL || "https://pag
 export async function requestRaw(path, { token, baseUrl }, options = {}) {
   const headers = new Headers(options.headers);
   headers.set("authorization", `Bearer ${token}`);
-  const response = await fetch(new URL(path, baseUrl), { ...options, headers });
+  const response = await fetch(new URL(path, baseUrl), { ...options, headers, signal: requestSignal(options.signal) });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     const error = new Error(data?.error?.message || `Pages returned HTTP ${response.status}`);

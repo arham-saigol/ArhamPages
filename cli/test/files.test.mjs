@@ -44,3 +44,15 @@ test("collectSource rejects common secret patterns", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("collectSource rejects a folder as soon as it encounters a 501st file", async () => {
+  const root = await mkdtemp(join(tmpdir(), "arham-pages-cli-"));
+  try {
+    await writeFile(join(root, "index.html"), "<!doctype html>");
+    await Promise.all(Array.from({ length: 500 }, (_, index) =>
+      writeFile(join(root, `asset-${String(index).padStart(3, "0")}.txt`), "x")));
+    await assert.rejects(() => collectSource(root), /at most 500 files/u);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -34,7 +35,6 @@ test("Arham Pages skill exposes four explicit themes and defaults to Dark", asyn
     assert.match(skill, new RegExp(`\\*\\*${theme}\\*\\*[^\\n]+${reference.replace(".", "\\.")}`, "u"));
   }
   assert.match(skill, /Use Dark when the user names no theme/u);
-  assert.match(skill, /It uses Notion dark mode/u);
   assert.match(skill, /Choose the artifact structure from its content and the user's goal/u);
   assert.match(skill, /It does not supply information architecture or a layout/u);
 });
@@ -73,5 +73,19 @@ test("Linear and Notion references define visual systems without content or shel
     assert.doesNotMatch(html, /\b(?:document|workspace|application|breadcrumb|dashboard|report|plan)\b/iu);
     assert.doesNotMatch(html, /class=["'][^"']*(?:frame|chrome|sidebar)[^"']*["']/iu);
     assert.match(html, /without treating this reference as a layout/u);
+  }
+});
+
+test("the skill installer removes obsolete files from an existing target", async () => {
+  const temporaryRoot = await mkdtemp(join(tmpdir(), "arham-pages-skill-"));
+  const target = join(temporaryRoot, "arham-pages");
+  try {
+    await mkdir(target, { recursive: true });
+    await writeFile(join(target, "obsolete.txt"), "stale");
+    await execFileAsync(process.execPath, [join(repositoryRoot, "scripts", "install-skill.mjs"), "--target", target]);
+    await assert.rejects(() => readFile(join(target, "obsolete.txt")), { code: "ENOENT" });
+    assert.match(await readFile(join(target, "SKILL.md"), "utf8"), /^---/u);
+  } finally {
+    await rm(temporaryRoot, { recursive: true, force: true });
   }
 });

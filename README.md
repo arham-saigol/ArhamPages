@@ -34,7 +34,13 @@ npx wrangler d1 create arham-pages
 npx wrangler r2 bucket create arham-pages-content
 ```
 
-Copy the D1 `database_id` into `wrangler.jsonc`, replacing the all-zero placeholder.
+Create the ignored production configuration, then replace its placeholders with the values for your Cloudflare account:
+
+```sh
+cp wrangler.example.jsonc wrangler.jsonc
+```
+
+Copy the D1 `database_id` into `wrangler.jsonc`, replacing the all-zero placeholder. The checked-in example remains safe to share; `wrangler.jsonc` is intentionally ignored so production IDs and authentication settings are not committed as a deployable template.
 
 R2 buckets start private. Keep this bucket detached from R2 custom domains and disable the development URL:
 
@@ -46,7 +52,7 @@ The Worker reads R2 through its binding. Do not enable `r2.dev` or attach an R2 
 
 ## 3. Configure routing and DNS
 
-`wrangler.jsonc` creates `pages.arham.im` as the Worker's exact custom domain. Cloudflare Worker custom domains do not support wildcard DNS, so generated page hosts use the Worker route `*.pages.arham.im/*`.
+The configured `wrangler.jsonc` creates `pages.arham.im` as the Worker's exact custom domain. Cloudflare Worker custom domains do not support wildcard DNS, so generated page hosts use the Worker route `*.pages.arham.im/*`.
 
 Add this proxied DNS record in the `arham.im` zone before deploying the wildcard route:
 

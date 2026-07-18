@@ -1,5 +1,6 @@
 import { randomOpaque, requireAccessIdentity, requirePublishingToken, sha256, validateLoopbackRedirect, validatePkceChallenge, validateState } from "./auth";
 import { authorizeHtml, dashboardHtml, dashboardScript, htmlError } from "./dashboard";
+import { readBoundedBody } from "./request";
 import {
   createPage,
   deletePage,
@@ -58,10 +59,9 @@ function pageHeaders(contentType = "text/html; charset=utf-8"): Headers {
 }
 
 async function readJson<T>(request: Request): Promise<T> {
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > 64 * 1024) throw new HttpError(413, "The JSON request is too large", "request_too_large");
+  const body = await readBoundedBody(request, 64 * 1024, "The JSON request is too large");
   try {
-    return (await request.json()) as T;
+    return JSON.parse(new TextDecoder().decode(body)) as T;
   } catch {
     throw new HttpError(400, "The request body is not valid JSON", "invalid_json");
   }

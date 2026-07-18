@@ -1,10 +1,12 @@
 import type { Env, ManifestEntry, PageResult, PageRow, RevisionRow } from "./types";
+import { readBoundedBody } from "./request";
 import { HttpError } from "./types";
 
 const SHORT_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const MAX_FILE_COUNT = 500;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
+const MAX_MULTIPART_BYTES = MAX_TOTAL_BYTES + 1024 * 1024;
 const MAX_REVISION_ATTEMPTS = 8;
 
 const MIME_TYPES: Record<string, string> = {
@@ -80,7 +82,8 @@ export async function parseUpload(request: Request, requireName: boolean): Promi
     throw new HttpError(415, "Uploads must use multipart/form-data", "unsupported_media_type");
   }
 
-  const form = await request.formData();
+  const body = await readBoundedBody(request, MAX_MULTIPART_BYTES, "The multipart request is too large");
+  const form = await new Response(body, { headers: { "content-type": contentType } }).formData();
   const rawName = form.get("name");
   const name = validateName(typeof rawName === "string" ? rawName : undefined, requireName);
   const files: UploadPayload["files"] = [];

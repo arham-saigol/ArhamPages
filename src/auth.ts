@@ -28,12 +28,16 @@ function configured(value: string, label: string): string {
   return value;
 }
 
+function configuredOwnerEmail(env: Env): string {
+  return configured(env.OWNER_EMAIL, "OWNER_EMAIL").toLowerCase();
+}
+
 export async function requireAccessIdentity(
   request: Request,
   env: Env,
   audience: string,
 ): Promise<string> {
-  const expectedEmail = configured(env.OWNER_EMAIL, "OWNER_EMAIL").toLowerCase();
+  const expectedEmail = configuredOwnerEmail(env);
   if (env.LOCAL_AUTH_BYPASS === "true") {
     const localEmail = request.headers.get("x-pages-local-user")?.trim().toLowerCase() || expectedEmail;
     if (localEmail !== expectedEmail) throw new HttpError(403, "This account cannot access Pages", "access_denied");
@@ -71,12 +75,13 @@ export async function requirePublishingToken(request: Request, env: Env): Promis
   if (!match) throw new HttpError(401, "A publishing token is required", "invalid_token");
 
   const tokenHash = await sha256(match[1]);
+  const ownerEmail = configuredOwnerEmail(env);
   const row = await env.DB.prepare(
     `SELECT id, owner_email, scope
        FROM publishing_tokens
-      WHERE token_hash = ? AND revoked_at IS NULL`,
+      WHERE token_hash = ? AND owner_email = ? AND revoked_at IS NULL`,
   )
-    .bind(tokenHash)
+    .bind(tokenHash, ownerEmail)
     .first<{ id: string; owner_email: string; scope: string }>();
 
   if (!row) throw new HttpError(401, "The publishing token is invalid or revoked", "invalid_token");
