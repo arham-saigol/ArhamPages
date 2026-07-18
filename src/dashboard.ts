@@ -23,9 +23,9 @@ a{color:inherit}
 .brand__mark{width:21px;height:21px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:2px}
 .brand__mark i{display:block;background:currentColor}.brand__mark i:nth-child(2),.brand__mark i:nth-child(4),.brand__mark i:nth-child(8){opacity:0}
 .top-actions{display:flex;align-items:center;gap:8px}
-.chrome-button,.icon-button{height:34px;border:1px solid var(--line);border-radius:2px;background:var(--bg-elevated);font-family:var(--mono);font-size:12px;letter-spacing:.02em;cursor:pointer}
-.chrome-button{padding:0 13px}.icon-button{width:34px;padding:0;display:grid;place-items:center}
-.chrome-button:hover,.icon-button:hover{border-color:var(--line-strong);background:var(--surface)}
+.chrome-button,.chrome-link,.icon-button{height:34px;border:1px solid var(--line);border-radius:2px;background:var(--bg-elevated);font-family:var(--mono);font-size:12px;letter-spacing:.02em;cursor:pointer}
+.chrome-button,.chrome-link{padding:0 13px}.chrome-link{display:flex;align-items:center;text-decoration:none}.icon-button{width:34px;padding:0;display:grid;place-items:center}
+.chrome-button:hover,.chrome-link:hover,.icon-button:hover{border-color:var(--line-strong);background:var(--surface)}
 main{width:min(1180px,calc(100% - 40px));margin:0 auto;padding:68px 0 100px}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:64px;align-items:end;margin-bottom:64px}
 .eyebrow,.section-kicker,.micro{font-family:var(--mono);font-size:11px;line-height:1.4;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
@@ -78,7 +78,7 @@ dialog::backdrop{background:rgba(5,8,11,.72);backdrop-filter:blur(3px)}
 .primary-button:hover{background:var(--surface-2)}.danger-button{color:var(--danger)}
 .confirm-copy{max-width:520px;color:var(--muted);font-size:18px}
 @media (max-width:900px){.hero{grid-template-columns:1fr;gap:24px}.hero__note{max-width:560px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:620px){.topbar{height:58px}.topbar__inner,main{width:min(100% - 28px,1180px)}.brand__name{display:none}.chrome-button{padding:0 10px}main{padding-top:46px}.hero{margin-bottom:42px}h1{font-size:39px;line-height:1}.hero__note{font-size:17px}.search-wrap{margin-bottom:48px}.search-label{left:13px}#search{height:54px;padding-left:82px}.section{margin-top:44px}.grid{grid-template-columns:1fr}.rail{grid-auto-columns:minmax(260px,88vw)}.page-card{min-height:178px}.dialog-head,.dialog-body{padding-left:18px;padding-right:18px}.revision,.token{grid-template-columns:58px minmax(0,1fr)}.revision .text-button,.token .text-button{grid-column:2}.theme-toggle{right:12px;bottom:12px}}
+@media (max-width:620px){.topbar{height:58px}.topbar__inner,main{width:min(100% - 28px,1180px)}.brand__name{display:none}.chrome-button,.chrome-link{padding:0 10px}main{padding-top:46px}.hero{margin-bottom:42px}h1{font-size:39px;line-height:1}.hero__note{font-size:17px}.search-wrap{margin-bottom:48px}.search-label{left:13px}#search{height:54px;padding-left:82px}.section{margin-top:44px}.grid{grid-template-columns:1fr}.rail{grid-auto-columns:minmax(260px,88vw)}.page-card{min-height:178px}.dialog-head,.dialog-body{padding-left:18px;padding-right:18px}.revision,.token{grid-template-columns:58px minmax(0,1fr)}.revision .text-button,.token .text-button{grid-column:2}.theme-toggle{right:12px;bottom:12px}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 `;
 
@@ -102,6 +102,7 @@ export function dashboardHtml(): string {
       <div class="top-actions">
         <button class="chrome-button" id="tokens-button" type="button">Tokens</button>
         <button class="chrome-button" id="refresh-button" type="button">Refresh</button>
+        <a class="chrome-link" href="/cdn-cgi/access/logout">Sign out</a>
       </div>
     </div>
   </header>

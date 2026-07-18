@@ -52,7 +52,9 @@ function pageHeaders(contentType = "text/html; charset=utf-8"): Headers {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     "content-type": contentType,
-    "referrer-policy": "no-referrer",
+    // Chrome derives the Origin header for native form posts from this policy.
+    // `no-referrer` produces `Origin: null`, which breaks the CSRF check below.
+    "referrer-policy": "origin",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
   });

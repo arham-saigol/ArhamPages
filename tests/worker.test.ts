@@ -30,6 +30,7 @@ async function login(): Promise<{ token: string; tokenId: string }> {
 
   const screen = await run(authorize.toString(), { headers: ownerHeaders });
   expect(screen.status).toBe(200);
+  expect(screen.headers.get("referrer-policy")).toBe("origin");
   expect(await screen.text()).toContain("Authorize the Pages CLI");
 
   const form = new FormData();
@@ -106,6 +107,7 @@ describe("Cloudflare Access validation", () => {
         headers: { "cf-access-jwt-assertion": await assertion("arham@example.com", "dashboard-audience") },
       }), productionEnv);
       expect(accepted.status).toBe(200);
+      expect(await accepted.text()).toContain('href="/cdn-cgi/access/logout"');
 
       const wrongAudience = await worker.fetch(new Request("https://pages.arham.im/", {
         headers: { "cf-access-jwt-assertion": await assertion("arham@example.com", "other-audience") },
