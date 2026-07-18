@@ -226,7 +226,7 @@ async function handleDashboard(request: Request, env: Env, url: URL): Promise<Re
   }
   if (url.pathname === "/_pages/dashboard.js" && request.method === "GET") {
     const headers = pageHeaders("text/javascript; charset=utf-8");
-    headers.set("cache-control", "private, max-age=300");
+    headers.set("cache-control", "private, no-store");
     return new Response(dashboardScript, { headers });
   }
   if (url.pathname === "/_pages/dashboard/pages" && request.method === "GET") {

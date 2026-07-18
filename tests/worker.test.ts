@@ -180,6 +180,9 @@ describe("Arham Pages lifecycle", () => {
     expect(denied.status).toBe(403);
     const wrongUser = await run("https://pages.arham.im/", { headers: { "x-pages-local-user": "other@example.com" } });
     expect(wrongUser.status).toBe(403);
+    const dashboardAsset = await run("https://pages.arham.im/_pages/dashboard.js", { headers: ownerHeaders });
+    expect(dashboardAsset.status).toBe(200);
+    expect(dashboardAsset.headers.get("cache-control")).toBe("private, no-store");
 
     const { token, tokenId } = await login();
     const bearer = { authorization: `Bearer ${token}` };
