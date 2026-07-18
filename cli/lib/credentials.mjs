@@ -43,7 +43,7 @@ export async function saveCredentials({ token, baseUrl }) {
   }
 
   if (process.platform === "win32") {
-    const script = "$s=[Console]::In.ReadToEnd();$b=[Text.Encoding]::UTF8.GetBytes($s);$e=[Security.Cryptography.ProtectedData]::Protect($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser);[Convert]::ToBase64String($e)";
+    const script = "Add-Type -AssemblyName System.Security;$s=[Console]::In.ReadToEnd();$b=[Text.Encoding]::UTF8.GetBytes($s);$e=[Security.Cryptography.ProtectedData]::Protect($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser);[Convert]::ToBase64String($e)";
     const encrypted = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], token);
     await writeMetadata({ version: 1, storage: "dpapi", encrypted, baseUrl });
     return;
@@ -80,7 +80,7 @@ export async function loadCredentials() {
 
   let token;
   if (metadata.storage === "dpapi") {
-    const script = "$s=[Console]::In.ReadToEnd();$b=[Convert]::FromBase64String($s);$d=[Security.Cryptography.ProtectedData]::Unprotect($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser);[Text.Encoding]::UTF8.GetString($d)";
+    const script = "Add-Type -AssemblyName System.Security;$s=[Console]::In.ReadToEnd();$b=[Convert]::FromBase64String($s);$d=[Security.Cryptography.ProtectedData]::Unprotect($b,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser);[Text.Encoding]::UTF8.GetString($d)";
     token = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], metadata.encrypted);
   } else if (metadata.storage === "keychain") {
     token = await run("osascript", ["-l", "JavaScript", MACOS_KEYCHAIN_HELPER, "load", SERVICE, ACCOUNT]);
