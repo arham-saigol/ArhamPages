@@ -83,6 +83,7 @@ Use a different type system when the theme or user direction calls for one. Appl
 Create one self-contained `.html` file or a folder with `index.html` and nested local assets. Include:
 
 - `<!doctype html>`, a useful `<title>`, and `<meta name="viewport" content="width=device-width, initial-scale=1">`
+- semantic landmarks and a logical heading order
 - visible keyboard focus, labeled controls, sufficient contrast, and reduced-motion handling
 - flexible widths, wrapping text, fluid media, and breakpoints that work at 390, 768, and 1280 CSS pixels
 
