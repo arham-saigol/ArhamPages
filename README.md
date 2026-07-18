@@ -7,7 +7,7 @@ The repository contains:
 - `src/`: Worker routes, Access validation, dashboard, revision logic, and R2 delivery
 - `cli/`: globally installable `pages` CLI
 - `migrations/`: D1 schema
-- `.agents/skills/arham-pages/`: Agent Skill, validator, and Dark, Light, Linear, Notion, and Raycast HTML style references
+- `.agents/skills/arham-pages/`: Agent Skill, validator, and Pi, Paper, Linear, Notion, and Raycast HTML style references
 - `fonts/`: source Plantin MT Pro and Commit Mono files uploaded to the private R2 bucket
 - `tests/`: Worker-runtime integration tests and CLI source tests
 
@@ -130,7 +130,7 @@ The installer copies the skill to `~/.agents/skills/arham-pages`, a global locat
 npm run skill:install -- --target /absolute/path/to/skills/arham-pages
 ```
 
-The skill triggers for HTML, reports, plans, dashboards, visualizations, interactive pages, and similar browser artifacts. It publishes by default unless the user requests a local-only result. Theme selection supports Dark, Light, Linear, Notion, and Raycast; Dark is the default, while Notion and Raycast use dark mode. Existing page edits start with `pages pull`, stay in an OS temporary directory, preserve the current name during normal updates, and can rename a revision when the user requests it or the old name no longer describes the content.
+The skill triggers for HTML, reports, plans, dashboards, visualizations, interactive pages, and similar browser artifacts. It publishes by default unless the user requests a local-only result. Pi, Paper, Linear, Notion, and Raycast provide optional visual systems for content and data artifacts. Product and component prototypes use a visual system derived from their own brief or brand. Existing page edits start with `pages pull`, stay in an OS temporary directory, preserve the current name during normal updates, and can rename a revision when the user requests it or the old name no longer describes the content.
 
 ## Local development
 

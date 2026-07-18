@@ -13,23 +13,38 @@ Publish by default. A request for HTML, a report, plan, dashboard, visualization
 
 Keep the result local only when the user explicitly asks for a local file, says not to publish, or says local-only. In that case, still create it in an OS temporary directory rather than the active repository. Return the temporary path and state that you did not publish it.
 
-## Choose a theme
+## Decide the visual direction
 
-Pages provides five visual directions:
+A Pages theme is an optional visual-system reference: a specimen sheet for color, type, spacing, density, surfaces, controls, data styling, code presentation, motion, and accessibility. Derive the artifact's information architecture, layout, component hierarchy, and interaction model from its purpose.
 
-- **Dark**: the default. Read [references/dark.html](references/dark.html).
-- **Light**: use only when the user requests Light or light mode. Read [references/light.html](references/light.html).
-- **Linear**: use only when the user requests the Linear theme or Linear as the visual direction. Read [references/linear.html](references/linear.html).
-- **Notion**: use only when the user requests the Notion theme or Notion as the visual direction. Read [references/notion.html](references/notion.html).
-- **Raycast**: use only when the user requests the Raycast theme or Raycast as the visual direction. Read [references/raycast.html](references/raycast.html).
+Choose one of two branches after identifying the artifact's purpose and content:
 
-Resolve the theme before designing. Follow an explicit theme request. Use Dark when the user names no theme. Read the one matching reference; do not blend themes unless the user asks for a hybrid.
+- **Theme-backed artifact**: use a Pages theme when a coherent reading or data-display system helps present the material. Reports, implementation plans, research briefs, documentation, and data dashboards fit this branch.
+- **Bespoke artifact**: create a visual system from the product brief, brand, or supplied reference when the design itself is under evaluation. Landing-page prototypes, app screens, product flows, UI component prototypes, and design-system specimens fit this branch.
 
-Choose the artifact structure from its content and the user's goal. A theme controls color, type, spacing, density, widths, surfaces, controls, data styling, code presentation, motion, and accessibility. It does not supply information architecture or a layout. A user-supplied visual reference, typography request, or design direction can replace the selected theme across the full visual system.
+Examples:
+
+- An implementation plan can use Linear for compact hierarchy, restrained surfaces, and status treatments. Its phases and dependencies determine the page structure.
+- A research report can use Paper or Notion for reading rhythm and typography. Its evidence and conclusions determine the sections.
+- An operations dashboard can use Pi or Raycast when dense status and command-like controls suit the task. Its metrics and operator actions determine the grid.
+- For a SaaS landing-page prototype, build the visual system from its audience, positioning, and brand.
+- For a date-picker prototype, design the visual system around its states, calendar geometry, and interaction feedback.
+
+Honor an explicit theme request. Apply the user's visual reference, brand system, typography request, or design direction across the artifact. With no user direction, choose the branch that fits the artifact.
+
+Pages provides five theme references for the theme-backed branch:
+
+- **Pi**: high-contrast technical material and dense data. Read [references/pi.html](references/pi.html).
+- **Paper**: reports and reading-heavy artifacts that benefit from a warm light canvas. Read [references/paper.html](references/paper.html).
+- **Linear**: structured product, engineering, and planning material. Read [references/linear.html](references/linear.html).
+- **Notion**: documents, knowledge bases, and editorial material. Read [references/notion.html](references/notion.html).
+- **Raycast**: command-oriented tools, shortcuts, and compact operational views. Read [references/raycast.html](references/raycast.html).
+
+Read the reference selected for the artifact. Build the artifact structure on a blank page, with a content-specific masthead, sections, grids, and component order. Borrow the visual relationships that serve the content. A theme can contribute type and color alone, or it can contribute surfaces and controls. Add new tokens, components, layouts, and interaction patterns when the artifact needs them. Keep one theme as the visual foundation unless the user requests a hybrid.
 
 ## Choose the operation and name
 
-For a new page, use `pages publish`. Use the user's exact title or topic as the name. If the user supplied neither, use the document's accurate `<title>`. Do not invent a marketing name or add a description.
+For a new page, use `pages publish`. Give the page a clear title of two to five words that identifies its subject or purpose at a glance. Use the same title for the HTML `<title>` and the Pages name. Preserve a user-supplied title when it meets this rule; shorten it without changing its meaning when needed. Skip marketing names and descriptions.
 
 For an existing Pages ID, pull the current revision before editing:
 
@@ -45,6 +60,24 @@ Preserve the existing page name during a normal update by omitting `--name`. Pas
 - the revision changes the subject or purpose enough that the current name no longer describes the page accurately.
 
 Use the current name returned by `pages pull` when deciding whether the second rule applies.
+
+## List or delete existing pages
+
+List the user's Pages with:
+
+```bash
+pages list --json
+```
+
+Parse the JSON array. Report each page's name, ID, revision, and URL.
+
+Delete a page with its permanent Pages ID. Run `pages list --json` and resolve the supplied ID, name, or URL to one record. Ask for the permanent ID when no record matches or several records match. Verify the record's name, ID, and URL against the request, then run:
+
+```bash
+pages delete <id> --json
+```
+
+Parse the JSON response. Report its name, ID, and URL, and state that Pages cannot recover the deleted page.
 
 ## Work outside the repository
 
@@ -82,7 +115,7 @@ Use a different type system when the theme or user direction calls for one. Appl
 
 Create one self-contained `.html` file or a folder with `index.html` and nested local assets. Include:
 
-- `<!doctype html>`, a useful `<title>`, and `<meta name="viewport" content="width=device-width, initial-scale=1">`
+- `<!doctype html>`, the chosen page title in `<title>`, and `<meta name="viewport" content="width=device-width, initial-scale=1">`
 - semantic landmarks and a logical heading order
 - visible keyboard focus, labeled controls, sufficient contrast, and reduced-motion handling
 - flexible widths, wrapping text, fluid media, and breakpoints that work at 390, 768, and 1280 CSS pixels
@@ -102,7 +135,7 @@ Fix each error. Review warnings against the chosen design. Search the full tempo
 Publish a new page:
 
 ```bash
-pages publish <temporary-html-file-or-folder> --name "<accurate name>" --json
+pages publish <temporary-html-file-or-folder> --name "<short title>" --json
 ```
 
 Update an existing page while preserving its name:
