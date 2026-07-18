@@ -315,33 +315,41 @@ function requestedAssetPath(pathname: string): string {
   return parts.join("/");
 }
 
-async function handleHostedPage(request: Request, env: Env, url: URL, shortCode: string): Promise<Response> {
-  await requireAccessIdentity(request, env, env.ACCESS_AUD_PAGES);
-  if ((request.method === "GET" || request.method === "HEAD") && url.pathname.startsWith("/_pages/fonts/")) {
-    return serveFont(request, env, decodeURIComponent(url.pathname.slice("/_pages/fonts/".length)));
-  }
+async function handleHostedPage(request: Request, env: Env, shortCode: string, assetPath: string): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") {
     throw new HttpError(405, "Hosted pages are read-only", "method_not_allowed");
   }
   const page = await getPageByShortCode(env, shortCode);
-  const object = await getPageObject(env, page, requestedAssetPath(url.pathname));
+  const object = await getPageObject(env, page, requestedAssetPath(assetPath));
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set("cache-control", "private, no-cache");
+  headers.set("content-security-policy", "frame-ancestors 'none'; object-src 'none'");
   headers.set("etag", object.httpEtag);
-  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  headers.set("permissions-policy", "camera=(), geolocation=(), microphone=(), payment=(), usb=()");
+  headers.set("referrer-policy", "no-referrer");
   headers.set("x-content-type-options", "nosniff");
   headers.set("x-frame-options", "DENY");
   headers.set("x-pages-id", page.id);
   headers.set("x-pages-revision", String(page.current_revision));
+  headers.set("x-robots-tag", "noindex, nofollow, noarchive");
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
+}
+
+function hostedPagePath(pathname: string): { shortCode: string; assetPath: string; canonical: boolean } | null {
+  const match = pathname.match(/^\/p\/([a-z0-9]{6})(?:\/(.*))?$/iu);
+  if (!match) return null;
+  return {
+    shortCode: match[1],
+    assetPath: match[2] ? `/${match[2]}` : "/",
+    canonical: pathname.endsWith("/") || Boolean(match[2]),
+  };
 }
 
 async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const host = url.hostname.toLowerCase();
   const dashboardHost = env.DASHBOARD_HOST.toLowerCase();
-  const baseDomain = env.BASE_DOMAIN.toLowerCase();
   const localDashboard = env.LOCAL_AUTH_BYPASS === "true" && (host === "localhost" || host === "127.0.0.1");
 
   if (host === dashboardHost || localDashboard) {
@@ -352,16 +360,15 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname.startsWith("/_pages/fonts/")) {
       return serveFont(request, env, decodeURIComponent(url.pathname.slice("/_pages/fonts/".length)));
     }
-    return handleDashboard(request, env, url);
-  }
-
-  const suffix = `.${baseDomain}`;
-  if (host.endsWith(suffix)) {
-    const shortCode = host.slice(0, -suffix.length);
-    if (!/^[a-z0-9]{6}$/iu.test(shortCode) || shortCode.includes(".")) {
-      throw new HttpError(404, "Page not found", "page_not_found");
+    const hosted = hostedPagePath(url.pathname);
+    if (hosted) {
+      if (!hosted.canonical && (request.method === "GET" || request.method === "HEAD")) {
+        url.pathname += "/";
+        return Response.redirect(url.toString(), 308);
+      }
+      return handleHostedPage(request, env, hosted.shortCode, hosted.assetPath);
     }
-    return handleHostedPage(request, env, url, shortCode);
+    return handleDashboard(request, env, url);
   }
   throw new HttpError(404, "Host not found", "host_not_found");
 }

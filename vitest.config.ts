@@ -14,7 +14,6 @@ export default defineConfig({
           OWNER_EMAIL: "arham@example.com",
           TEAM_DOMAIN: "https://test.cloudflareaccess.com",
           ACCESS_AUD_DASHBOARD: "dashboard-audience",
-          ACCESS_AUD_PAGES: "pages-audience",
           LOCAL_AUTH_BYPASS: "true",
         },
       },

@@ -175,20 +175,29 @@ describe("Arham Pages lifecycle", () => {
     expect(first.name).toBe("Systems report");
     expect(first.revision).toBe(1);
     expect(first.id).toMatch(/^[0-9a-f-]{36}$/u);
-    expect(first.url).toMatch(/^https:\/\/[A-Z0-9]{6}\.pages\.arham\.im$/u);
+    expect(first.url).toMatch(/^https:\/\/pages\.arham\.im\/p\/[A-Z0-9]{6}\/$/u);
 
-    const pageRoot = await run(`${first.url}/`, { headers: ownerHeaders });
+    const canonical = await run(first.url.slice(0, -1), { headers: ownerHeaders });
+    expect(canonical.status).toBe(308);
+    expect(canonical.headers.get("location")).toBe(first.url);
+
+    const pageRoot = await run(first.url, { headers: ownerHeaders });
     expect(pageRoot.status).toBe(200);
     expect(pageRoot.headers.get("x-pages-revision")).toBe("1");
+    expect(pageRoot.headers.get("content-security-policy")).toBe("frame-ancestors 'none'; object-src 'none'");
+    expect(pageRoot.headers.get("permissions-policy")).toContain("camera=()");
+    expect(pageRoot.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(pageRoot.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
     expect(await pageRoot.text()).toContain("Revision one");
-    const nested = await run(`${first.url}/assets/site.css`, { headers: ownerHeaders });
+    const nested = await run(`${first.url}assets/site.css`, { headers: ownerHeaders });
     expect(nested.status).toBe(200);
     expect(await nested.text()).toBe(cssV1);
+    expect((await run("https://ABC234.pages.arham.im/", { headers: ownerHeaders })).status).toBe(404);
 
     await testEnv.CONTENT.put("system/fonts/CommitMono-400-Regular.otf", "font-data", {
       httpMetadata: { contentType: "font/otf" },
     });
-    const font = await run(`${first.url}/_pages/fonts/CommitMono-400-Regular.otf`, { headers: ownerHeaders });
+    const font = await run("https://pages.arham.im/_pages/fonts/CommitMono-400-Regular.otf", { headers: ownerHeaders });
     expect(font.status).toBe(200);
     expect(font.headers.get("content-type")).toBe("font/otf");
     expect(new TextDecoder().decode(await font.arrayBuffer())).toBe("font-data");
@@ -240,7 +249,7 @@ describe("Arham Pages lifecycle", () => {
 
     const forgedRestore = await run(`https://pages.arham.im/_pages/dashboard/pages/${first.id}/revisions/1/restore`, {
       method: "POST",
-      headers: { ...ownerHeaders, "content-type": "application/x-www-form-urlencoded", origin: first.url },
+      headers: { ...ownerHeaders, "content-type": "application/x-www-form-urlencoded", origin: "https://evil.example" },
       body: "restore=true",
     });
     expect(forgedRestore.status).toBe(403);
@@ -251,7 +260,7 @@ describe("Arham Pages lifecycle", () => {
       body: "{}",
     });
     expect((await restored.json<{ page: { revision: number } }>()).page.revision).toBe(3);
-    const restoredView = await run(`${first.url}/`, { headers: ownerHeaders });
+    const restoredView = await run(first.url, { headers: ownerHeaders });
     expect(restoredView.headers.get("x-pages-revision")).toBe("3");
     expect(await restoredView.text()).toContain("Revision one");
 
@@ -369,12 +378,12 @@ describe("Arham Pages lifecycle", () => {
     }), { ...testEnv, CONTENT: failingContent });
     expect(failedDelete.status).toBe(500);
     expect(await testEnv.DB.prepare("SELECT deleting FROM pages WHERE id = ?").bind(first.id).first("deleting")).toBe(1);
-    expect((await run(`${first.url}/`, { headers: ownerHeaders })).status).toBe(404);
+    expect((await run(first.url, { headers: ownerHeaders })).status).toBe(404);
 
     const deleted = await run(`https://pages.arham.im/_pages/api/pages/${first.id}`, { method: "DELETE", headers: bearer });
     expect(deleted.status).toBe(200);
     expect((await testEnv.CONTENT.list({ prefix: `pages/${first.id}/` })).objects).toHaveLength(0);
-    expect((await run(`${first.url}/`, { headers: ownerHeaders })).status).toBe(404);
+    expect((await run(first.url, { headers: ownerHeaders })).status).toBe(404);
 
     const revoked = await run(`https://pages.arham.im/_pages/dashboard/tokens/${tokenId}`, {
       method: "DELETE",
