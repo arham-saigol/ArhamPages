@@ -47,10 +47,10 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 }
 
-function pageHeaders(contentType = "text/html; charset=utf-8"): Headers {
+function pageHeaders(contentType = "text/html; charset=utf-8", formAction = "'self'"): Headers {
   return new Headers({
     "cache-control": "no-store",
-    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "content-security-policy": `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action ${formAction}`,
     "content-type": contentType,
     // Chrome derives the Origin header for native form posts from this policy.
     // `no-referrer` produces `Origin: null`, which breaks the CSRF check below.
@@ -90,7 +90,11 @@ async function authorizeGet(request: Request, env: Env): Promise<Response> {
   const state = validateState(url.searchParams.get("state") ?? "");
   const challenge = validatePkceChallenge(url.searchParams.get("challenge") ?? "");
   const redirectUri = validateLoopbackRedirect(url.searchParams.get("redirect_uri") ?? "").toString();
-  return new Response(authorizeHtml({ state, challenge, redirectUri, email }), { headers: pageHeaders() });
+  const headers = pageHeaders(
+    "text/html; charset=utf-8",
+    "'self' http://127.0.0.1:* http://[::1]:*",
+  );
+  return new Response(authorizeHtml({ state, challenge, redirectUri, email }), { headers });
 }
 
 async function authorizePost(request: Request, env: Env): Promise<Response> {
