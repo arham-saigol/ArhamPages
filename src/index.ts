@@ -92,7 +92,7 @@ async function authorizeGet(request: Request, env: Env): Promise<Response> {
   const redirectUri = validateLoopbackRedirect(url.searchParams.get("redirect_uri") ?? "").toString();
   const headers = pageHeaders(
     "text/html; charset=utf-8",
-    "'self' http://127.0.0.1:* http://[::1]:*",
+    `'self' ${new URL(redirectUri).origin}`,
   );
   return new Response(authorizeHtml({ state, challenge, redirectUri, email }), { headers });
 }

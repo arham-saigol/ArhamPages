@@ -31,7 +31,7 @@ async function login(): Promise<{ token: string; tokenId: string }> {
   const screen = await run(authorize.toString(), { headers: ownerHeaders });
   expect(screen.status).toBe(200);
   expect(screen.headers.get("referrer-policy")).toBe("origin");
-  expect(screen.headers.get("content-security-policy")).toContain("form-action 'self' http://127.0.0.1:* http://[::1]:*");
+  expect(screen.headers.get("content-security-policy")).toContain("form-action 'self' http://127.0.0.1:49612");
   expect(await screen.text()).toContain("Authorize the Pages CLI");
 
   const form = new FormData();
