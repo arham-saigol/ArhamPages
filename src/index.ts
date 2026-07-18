@@ -333,7 +333,10 @@ async function handleHostedPage(request: Request, env: Env, shortCode: string, a
   headers.set("content-security-policy", "frame-ancestors 'none'; object-src 'none'");
   headers.set("etag", object.httpEtag);
   headers.set("permissions-policy", "camera=(), geolocation=(), microphone=(), payment=(), usb=()");
-  headers.set("referrer-policy", "no-referrer");
+  // Same-origin referrers let the router recover the page prefix when an
+  // artifact uses an origin-root URL such as `/assets/app.js`. Cross-origin
+  // navigations still receive no referrer.
+  headers.set("referrer-policy", "same-origin");
   headers.set("x-content-type-options", "nosniff");
   headers.set("x-frame-options", "DENY");
   headers.set("x-pages-id", page.id);
@@ -350,6 +353,38 @@ function hostedPagePath(pathname: string): { shortCode: string; assetPath: strin
     assetPath: match[2] ? `/${match[2]}` : "/",
     canonical: pathname.endsWith("/") || Boolean(match[2]),
   };
+}
+
+function rootRelativeArtifactRedirect(request: Request, requestUrl: URL): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  if (requestUrl.pathname.startsWith("/_pages/")) return null;
+
+  const referrer = request.headers.get("referer");
+  if (!referrer) return null;
+
+  let referrerUrl: URL;
+  try {
+    referrerUrl = new URL(referrer);
+  } catch {
+    return null;
+  }
+  if (referrerUrl.origin !== requestUrl.origin) return null;
+
+  const hostedReferrer = hostedPagePath(referrerUrl.pathname);
+  if (!hostedReferrer) return null;
+
+  // Redirect instead of serving the object at the origin-root URL so CSS,
+  // modules, and other dependent resources inherit the canonical page prefix.
+  const destination = new URL(requestUrl);
+  destination.pathname = `/p/${hostedReferrer.shortCode}${requestUrl.pathname}`;
+  return new Response(null, {
+    status: 307,
+    headers: {
+      "cache-control": "private, no-store",
+      location: destination.toString(),
+      vary: "Referer",
+    },
+  });
 }
 
 async function handle(request: Request, env: Env): Promise<Response> {
@@ -374,6 +409,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       }
       return handleHostedPage(request, env, hosted.shortCode, hosted.assetPath);
     }
+    const artifactRedirect = rootRelativeArtifactRedirect(request, url);
+    if (artifactRedirect) return artifactRedirect;
     return handleDashboard(request, env, url);
   }
   throw new HttpError(404, "Host not found", "host_not_found");

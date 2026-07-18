@@ -191,18 +191,43 @@ describe("Arham Pages lifecycle", () => {
     expect(pageRoot.headers.get("x-pages-revision")).toBe("1");
     expect(pageRoot.headers.get("content-security-policy")).toBe("frame-ancestors 'none'; object-src 'none'");
     expect(pageRoot.headers.get("permissions-policy")).toContain("camera=()");
-    expect(pageRoot.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(pageRoot.headers.get("referrer-policy")).toBe("same-origin");
     expect(pageRoot.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
     expect(await pageRoot.text()).toContain("Revision one");
     const nested = await run(`${first.url}assets/site.css`, { headers: ownerHeaders });
     expect(nested.status).toBe(200);
     expect(await nested.text()).toBe(cssV1);
+
+    const rootRelative = await run("https://pages.arham.im/assets/site.css?theme=dark", {
+      headers: { ...ownerHeaders, referer: first.url },
+    });
+    expect(rootRelative.status).toBe(307);
+    expect(rootRelative.headers.get("location")).toBe(`${first.url}assets/site.css?theme=dark`);
+    expect(rootRelative.headers.get("cache-control")).toBe("private, no-store");
+    expect(rootRelative.headers.get("vary")).toBe("Referer");
+    expect(await (await run(rootRelative.headers.get("location")!, { headers: ownerHeaders })).text()).toBe(cssV1);
+
+    const rootLink = await run("https://pages.arham.im/", {
+      headers: { ...ownerHeaders, referer: `${first.url}reports/current/` },
+    });
+    expect(rootLink.status).toBe(307);
+    expect(rootLink.headers.get("location")).toBe(first.url);
+
+    const crossOriginReferrer = await run("https://pages.arham.im/assets/site.css", {
+      headers: { ...ownerHeaders, referer: "https://evil.example/p/ABC234/" },
+    });
+    expect(crossOriginReferrer.status).toBe(404);
+
+    const missingReferrer = await run("https://pages.arham.im/assets/site.css", { headers: ownerHeaders });
+    expect(missingReferrer.status).toBe(404);
     expect((await run("https://ABC234.pages.arham.im/", { headers: ownerHeaders })).status).toBe(404);
 
     await testEnv.CONTENT.put("system/fonts/CommitMono-400-Regular.otf", "font-data", {
       httpMetadata: { contentType: "font/otf" },
     });
-    const font = await run("https://pages.arham.im/_pages/fonts/CommitMono-400-Regular.otf", { headers: ownerHeaders });
+    const font = await run("https://pages.arham.im/_pages/fonts/CommitMono-400-Regular.otf", {
+      headers: { ...ownerHeaders, referer: first.url },
+    });
     expect(font.status).toBe(200);
     expect(font.headers.get("content-type")).toBe("font/otf");
     expect(new TextDecoder().decode(await font.arrayBuffer())).toBe("font-data");

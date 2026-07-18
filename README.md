@@ -112,6 +112,8 @@ pages delete 09b34e77-cd8b-40b7-8c85-dce5b38941a1 --json
 
 A single HTML file becomes `index.html`. A folder must contain `index.html` at its root; the CLI preserves nested asset paths. It rejects symbolic links, common credential filenames, common secret patterns, more than 500 files, files over 10 MiB, and uploads over 25 MiB.
 
+Hosted folders support both prefix-relative references such as `assets/site.css` and origin-root references such as `/assets/site.css` or `/`. For an origin-root request coming from `/p/<code>/...`, the Worker issues a private, non-cacheable redirect to the same path beneath that page's prefix. The final prefixed URL ensures dependent CSS, module, and media requests remain associated with the correct artifact. Reserved `/_pages/*` URLs continue to address Pages system resources directly.
+
 `pages pull <id>` downloads the current immutable revision through the authenticated Worker API into a new directory under the operating system's temporary directory. It preserves nested assets and returns the page name, ID, revision, URL, file count, and temporary path. Edit that directory, then pass it to `pages update`; no original local source folder is required.
 
 New publishes receive a UUID page ID and a collision-checked six-character path code. Updates keep the ID, name, and URL. Each update writes to a unique R2 prefix before atomically claiming its D1 revision number; concurrent updates retry without sharing or deleting one another's objects. Restoring an old revision copies it into another immutable revision and moves the page pointer to that copy. Deletion marks a page unavailable first, retains its metadata while R2 cleanup is retryable, and removes the D1 record only after object deletion succeeds.
@@ -157,7 +159,7 @@ Use the dashboard or the integration test suite to inspect hosted path behavior 
 - Publishing endpoints accept revocable application tokens with fixed read and write scope.
 - Login codes expire after five minutes, bind to the loopback redirect URI, use PKCE S256, and work once.
 - Hosted content runs on the dashboard origin and is trusted code. Arham Pages does not sanitize or sandbox uploaded HTML.
-- Hosted responses prevent framing, object embedding, referrer leakage, browser indexing, and access to sensitive device capabilities without restricting ordinary HTML, CSS, JavaScript, or folder assets.
+- Hosted responses prevent framing, object embedding, cross-origin referrer leakage, browser indexing, and access to sensitive device capabilities without restricting ordinary HTML, CSS, JavaScript, or folder assets.
 - HTML and assets use private, revalidated responses so an update appears at the permanent URL without stale shared caching.
 
 Cloudflare references: [Worker custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), [Access application paths](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/), [Access JWT validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), [private R2 buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/), and [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/).
