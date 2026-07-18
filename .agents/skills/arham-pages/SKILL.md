@@ -15,12 +15,13 @@ Keep the result local only when the user explicitly asks for a local file, says 
 
 ## Choose a theme
 
-Pages provides four visual directions:
+Pages provides five visual directions:
 
 - **Dark**: the default. Read [references/dark.html](references/dark.html).
 - **Light**: use only when the user requests Light or light mode. Read [references/light.html](references/light.html).
-- **Linear**: use only when the user requests the Linear theme or Linear as the visual direction. It uses cool near-black layers, strong sans hierarchy, compact controls, hairline edges, and restrained accent color. Read [references/linear.html](references/linear.html).
-- **Notion**: use only when the user requests the Notion theme or Notion as the visual direction. It uses Notion dark mode: warm graphite layers, system sans, compact controls, small radii, quiet rules, and blue action color. Read [references/notion.html](references/notion.html).
+- **Linear**: use only when the user requests the Linear theme or Linear as the visual direction. Read [references/linear.html](references/linear.html).
+- **Notion**: use only when the user requests the Notion theme or Notion as the visual direction. Read [references/notion.html](references/notion.html).
+- **Raycast**: use only when the user requests the Raycast theme or Raycast as the visual direction. Read [references/raycast.html](references/raycast.html).
 
 Resolve the theme before designing. Follow an explicit theme request. Use Dark when the user names no theme. Read the one matching reference; do not blend themes unless the user asks for a hybrid.
 
@@ -97,12 +98,6 @@ node scripts/validate-html.mjs <temporary-html-file-or-folder>
 Fix each error. Review warnings against the chosen design. Search the full temporary source folder for secrets, private keys, credentials, `.env` files, and bearer tokens. The CLI repeats this scan and refuses common secret patterns.
 
 ## Publish or update
-
-The CLI needs a one-time browser login:
-
-```bash
-pages login
-```
 
 Publish a new page:
 

@@ -1,0 +1,17 @@
+{
+  "name": "@arham/pages-cli",
+  "version": "0.1.0",
+  "description": "Private publishing CLI for Arham Pages",
+  "type": "module",
+  "bin": {
+    "pages": "bin/pages.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin",
+    "lib"
+  ],
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "arham-pages",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-18",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "pages.arham.im",
+      "custom_domain": true
+    },
+    {
+      "pattern": "*.pages.arham.im/*",
+      "zone_name": "arham.im"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "arham-pages",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "CONTENT",
+      "bucket_name": "arham-pages-content"
+    }
+  ],
+  "vars": {
+    "BASE_DOMAIN": "pages.arham.im",
+    "DASHBOARD_HOST": "pages.arham.im",
+    "OWNER_EMAIL": "REPLACE_WITH_YOUR_EMAIL",
+    "TEAM_DOMAIN": "https://REPLACE_WITH_YOUR_TEAM.cloudflareaccess.com",
+    "ACCESS_AUD_DASHBOARD": "REPLACE_WITH_DASHBOARD_ACCESS_AUD",
+    "ACCESS_AUD_PAGES": "REPLACE_WITH_WILDCARD_ACCESS_AUD",
+    "LOCAL_AUTH_BYPASS": "false"
+  }
+}
