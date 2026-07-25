@@ -47,12 +47,14 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 }
 
-function pageHeaders(contentType = "text/html; charset=utf-8"): Headers {
+function pageHeaders(contentType = "text/html; charset=utf-8", formAction = "'self'"): Headers {
   return new Headers({
     "cache-control": "no-store",
-    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    "content-security-policy": `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action ${formAction}`,
     "content-type": contentType,
-    "referrer-policy": "no-referrer",
+    // Chrome derives the Origin header for native form posts from this policy.
+    // `no-referrer` produces `Origin: null`, which breaks the CSRF check below.
+    "referrer-policy": "origin",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
   });
@@ -88,7 +90,11 @@ async function authorizeGet(request: Request, env: Env): Promise<Response> {
   const state = validateState(url.searchParams.get("state") ?? "");
   const challenge = validatePkceChallenge(url.searchParams.get("challenge") ?? "");
   const redirectUri = validateLoopbackRedirect(url.searchParams.get("redirect_uri") ?? "").toString();
-  return new Response(authorizeHtml({ state, challenge, redirectUri, email }), { headers: pageHeaders() });
+  const headers = pageHeaders(
+    "text/html; charset=utf-8",
+    `'self' ${new URL(redirectUri).origin}`,
+  );
+  return new Response(authorizeHtml({ state, challenge, redirectUri, email }), { headers });
 }
 
 async function authorizePost(request: Request, env: Env): Promise<Response> {
@@ -220,7 +226,7 @@ async function handleDashboard(request: Request, env: Env, url: URL): Promise<Re
   }
   if (url.pathname === "/_pages/dashboard.js" && request.method === "GET") {
     const headers = pageHeaders("text/javascript; charset=utf-8");
-    headers.set("cache-control", "private, max-age=300");
+    headers.set("cache-control", "private, no-store");
     return new Response(dashboardScript, { headers });
   }
   if (url.pathname === "/_pages/dashboard/pages" && request.method === "GET") {
@@ -315,33 +321,76 @@ function requestedAssetPath(pathname: string): string {
   return parts.join("/");
 }
 
-async function handleHostedPage(request: Request, env: Env, url: URL, shortCode: string): Promise<Response> {
-  await requireAccessIdentity(request, env, env.ACCESS_AUD_PAGES);
-  if ((request.method === "GET" || request.method === "HEAD") && url.pathname.startsWith("/_pages/fonts/")) {
-    return serveFont(request, env, decodeURIComponent(url.pathname.slice("/_pages/fonts/".length)));
-  }
+async function handleHostedPage(request: Request, env: Env, shortCode: string, assetPath: string): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") {
     throw new HttpError(405, "Hosted pages are read-only", "method_not_allowed");
   }
   const page = await getPageByShortCode(env, shortCode);
-  const object = await getPageObject(env, page, requestedAssetPath(url.pathname));
+  const object = await getPageObject(env, page, requestedAssetPath(assetPath));
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set("cache-control", "private, no-cache");
+  headers.set("content-security-policy", "frame-ancestors 'none'; object-src 'none'");
   headers.set("etag", object.httpEtag);
-  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  headers.set("permissions-policy", "camera=(), geolocation=(), microphone=(), payment=(), usb=()");
+  // Same-origin referrers let the router recover the page prefix when an
+  // artifact uses an origin-root URL such as `/assets/app.js`. Cross-origin
+  // navigations still receive no referrer.
+  headers.set("referrer-policy", "same-origin");
   headers.set("x-content-type-options", "nosniff");
   headers.set("x-frame-options", "DENY");
   headers.set("x-pages-id", page.id);
   headers.set("x-pages-revision", String(page.current_revision));
+  headers.set("x-robots-tag", "noindex, nofollow, noarchive");
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
+}
+
+function hostedPagePath(pathname: string): { shortCode: string; assetPath: string; canonical: boolean } | null {
+  const match = pathname.match(/^\/p\/([a-z0-9]{6})(?:\/(.*))?$/iu);
+  if (!match) return null;
+  return {
+    shortCode: match[1],
+    assetPath: match[2] ? `/${match[2]}` : "/",
+    canonical: pathname.endsWith("/") || Boolean(match[2]),
+  };
+}
+
+function rootRelativeArtifactRedirect(request: Request, requestUrl: URL): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  if (requestUrl.pathname.startsWith("/_pages/")) return null;
+
+  const referrer = request.headers.get("referer");
+  if (!referrer) return null;
+
+  let referrerUrl: URL;
+  try {
+    referrerUrl = new URL(referrer);
+  } catch {
+    return null;
+  }
+  if (referrerUrl.origin !== requestUrl.origin) return null;
+
+  const hostedReferrer = hostedPagePath(referrerUrl.pathname);
+  if (!hostedReferrer) return null;
+
+  // Redirect instead of serving the object at the origin-root URL so CSS,
+  // modules, and other dependent resources inherit the canonical page prefix.
+  const destination = new URL(requestUrl);
+  destination.pathname = `/p/${hostedReferrer.shortCode}${requestUrl.pathname}`;
+  return new Response(null, {
+    status: 307,
+    headers: {
+      "cache-control": "private, no-store",
+      location: destination.toString(),
+      vary: "Referer",
+    },
+  });
 }
 
 async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const host = url.hostname.toLowerCase();
   const dashboardHost = env.DASHBOARD_HOST.toLowerCase();
-  const baseDomain = env.BASE_DOMAIN.toLowerCase();
   const localDashboard = env.LOCAL_AUTH_BYPASS === "true" && (host === "localhost" || host === "127.0.0.1");
 
   if (host === dashboardHost || localDashboard) {
@@ -352,16 +401,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname.startsWith("/_pages/fonts/")) {
       return serveFont(request, env, decodeURIComponent(url.pathname.slice("/_pages/fonts/".length)));
     }
-    return handleDashboard(request, env, url);
-  }
-
-  const suffix = `.${baseDomain}`;
-  if (host.endsWith(suffix)) {
-    const shortCode = host.slice(0, -suffix.length);
-    if (!/^[a-z0-9]{6}$/iu.test(shortCode) || shortCode.includes(".")) {
-      throw new HttpError(404, "Page not found", "page_not_found");
+    const hosted = hostedPagePath(url.pathname);
+    if (hosted) {
+      if (!hosted.canonical && (request.method === "GET" || request.method === "HEAD")) {
+        url.pathname += "/";
+        return Response.redirect(url.toString(), 308);
+      }
+      return handleHostedPage(request, env, hosted.shortCode, hosted.assetPath);
     }
-    return handleHostedPage(request, env, url, shortCode);
+    const artifactRedirect = rootRelativeArtifactRedirect(request, url);
+    if (artifactRedirect) return artifactRedirect;
+    return handleDashboard(request, env, url);
   }
   throw new HttpError(404, "Host not found", "host_not_found");
 }

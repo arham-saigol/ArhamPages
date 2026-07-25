@@ -10,10 +10,6 @@
     {
       "pattern": "pages.arham.im",
       "custom_domain": true
-    },
-    {
-      "pattern": "*.pages.arham.im/*",
-      "zone_name": "arham.im"
     }
   ],
   "d1_databases": [
@@ -36,7 +32,6 @@
     "OWNER_EMAIL": "REPLACE_WITH_YOUR_EMAIL",
     "TEAM_DOMAIN": "https://REPLACE_WITH_YOUR_TEAM.cloudflareaccess.com",
     "ACCESS_AUD_DASHBOARD": "REPLACE_WITH_DASHBOARD_ACCESS_AUD",
-    "ACCESS_AUD_PAGES": "REPLACE_WITH_WILDCARD_ACCESS_AUD",
     "LOCAL_AUTH_BYPASS": "false"
   }
 }

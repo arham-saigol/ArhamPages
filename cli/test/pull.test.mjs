@@ -18,7 +18,7 @@ test("pullPage recreates the current revision in a new temporary directory", asy
       tempRoot,
       async apiRequest() {
         return {
-          page: { name: "Current report", id: "page-id", revision: 7, url: "https://ABC234.pages.arham.im" },
+          page: { name: "Current report", id: "page-id", revision: 7, url: "https://pages.arham.im/p/ABC234/" },
           files: [...assets].map(([path, content]) => ({ path, size: content.byteLength })),
         };
       },
@@ -53,7 +53,7 @@ test("pullPage removes its temporary directory when the manifest is unsafe", asy
     await assert.rejects(() => pullPage("page-id", {}, {
       tempRoot,
       async apiRequest() {
-        return { page: { name: "Unsafe", id: "page-id", revision: 1, url: "https://ABC234.pages.arham.im" }, files: [{ path: "../secret", size: 1 }] };
+        return { page: { name: "Unsafe", id: "page-id", revision: 1, url: "https://pages.arham.im/p/ABC234/" }, files: [{ path: "../secret", size: 1 }] };
       },
       async rawRequest() { return new Response("x"); },
     }), /invalid asset path/u);

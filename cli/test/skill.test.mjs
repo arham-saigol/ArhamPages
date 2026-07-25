@@ -24,20 +24,21 @@ test("Arham Pages skill triggers for browser artifacts and publishes by default"
   assert.match(skill, /local file, says not to publish, or says local-only/u);
 });
 
-test("Arham Pages skill exposes five explicit themes and defaults to Dark", async () => {
+test("Arham Pages skill exposes five optional visual systems and a bespoke branch", async () => {
   const skill = await readFile(skillPath, "utf8");
   for (const [theme, reference] of [
-    ["Dark", "dark.html"],
-    ["Light", "light.html"],
+    ["Pi", "pi.html"],
+    ["Paper", "paper.html"],
     ["Linear", "linear.html"],
     ["Notion", "notion.html"],
     ["Raycast", "raycast.html"],
   ]) {
     assert.match(skill, new RegExp(`\\*\\*${theme}\\*\\*[^\\n]+${reference.replace(".", "\\.")}`, "u"));
   }
-  assert.match(skill, /Use Dark when the user names no theme/u);
-  assert.match(skill, /Choose the artifact structure from its content and the user's goal/u);
-  assert.match(skill, /It does not supply information architecture or a layout/u);
+  assert.match(skill, /\*\*Theme-backed artifact\*\*/u);
+  assert.match(skill, /\*\*Bespoke artifact\*\*/u);
+  assert.match(skill, /With no user direction, choose the branch that fits the artifact/u);
+  assert.match(skill, /Build the artifact structure on a blank page/u);
 });
 
 test("Arham Pages skill defines pull-edit-update and accurate revision naming", async () => {
@@ -50,9 +51,18 @@ test("Arham Pages skill defines pull-edit-update and accurate revision naming", 
   assert.match(skill, /current name no longer describes the page accurately/u);
 });
 
+test("Arham Pages skill defines list and exact-target delete branches", async () => {
+  const skill = await readFile(skillPath, "utf8");
+  assert.match(skill, /pages list --json/u);
+  assert.match(skill, /resolve the supplied ID, name, or URL to one record/u);
+  assert.match(skill, /Verify the record's name, ID, and URL/u);
+  assert.match(skill, /pages delete <id> --json/u);
+  assert.match(skill, /cannot recover the deleted page/u);
+});
+
 test("all five theme references pass the bundled HTML validator", async () => {
   const validator = join(skillRoot, "scripts", "validate-html.mjs");
-  for (const reference of ["dark.html", "light.html", "linear.html", "notion.html", "raycast.html"]) {
+  for (const reference of ["pi.html", "paper.html", "linear.html", "notion.html", "raycast.html"]) {
     const referencePath = join(skillRoot, "references", reference);
     const html = await readFile(referencePath, "utf8");
     assert.match(html, /@media\(max-width:/u);

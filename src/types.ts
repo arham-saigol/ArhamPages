@@ -6,7 +6,6 @@ export interface Env {
   OWNER_EMAIL: string;
   TEAM_DOMAIN: string;
   ACCESS_AUD_DASHBOARD: string;
-  ACCESS_AUD_PAGES: string;
   LOCAL_AUTH_BYPASS: string;
 }
 

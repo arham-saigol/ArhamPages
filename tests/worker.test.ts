@@ -3,7 +3,7 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import worker from "../src/index";
-import { parseUpload } from "../src/storage";
+import { parseUpload, toPageResult } from "../src/storage";
 import type { Env } from "../src/types";
 
 const ownerHeaders = { "x-pages-local-user": "arham@example.com" };
@@ -30,6 +30,8 @@ async function login(): Promise<{ token: string; tokenId: string }> {
 
   const screen = await run(authorize.toString(), { headers: ownerHeaders });
   expect(screen.status).toBe(200);
+  expect(screen.headers.get("referrer-policy")).toBe("origin");
+  expect(screen.headers.get("content-security-policy")).toContain("form-action 'self' http://127.0.0.1:49612");
   expect(await screen.text()).toContain("Authorize the Pages CLI");
 
   const form = new FormData();
@@ -79,6 +81,26 @@ async function revisionAsset(pageId: string, revision: number, path: string): Pr
   return row ? testEnv.CONTENT.get(`pages/${pageId}/revisions/${row.storage_key}/${path}`) : null;
 }
 
+describe("page URLs", () => {
+  it("uses the dashboard host accepted by hosted-page routing", () => {
+    const result = toPageResult(
+      {
+        id: "page-id",
+        short_code: "ABC234",
+        name: "Host routing test",
+        pinned: 0,
+        deleting: 0,
+        current_revision: 1,
+        created_at: "2026-07-18T00:00:00.000Z",
+        updated_at: "2026-07-18T00:00:00.000Z",
+      },
+      { ...testEnv, BASE_DOMAIN: "legacy.example.com", DASHBOARD_HOST: "pages.example.com" },
+    );
+
+    expect(result.url).toBe("https://pages.example.com/p/ABC234/");
+  });
+});
+
 describe("Cloudflare Access validation", () => {
   it("accepts only signed assertions with the configured audience and email", async () => {
     const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });
@@ -106,6 +128,9 @@ describe("Cloudflare Access validation", () => {
         headers: { "cf-access-jwt-assertion": await assertion("arham@example.com", "dashboard-audience") },
       }), productionEnv);
       expect(accepted.status).toBe(200);
+      expect(accepted.headers.get("content-security-policy")).toContain("form-action 'self'");
+      expect(accepted.headers.get("content-security-policy")).not.toContain("127.0.0.1");
+      expect(await accepted.text()).toContain('href="/cdn-cgi/access/logout"');
 
       const wrongAudience = await worker.fetch(new Request("https://pages.arham.im/", {
         headers: { "cf-access-jwt-assertion": await assertion("arham@example.com", "other-audience") },
@@ -155,6 +180,9 @@ describe("Arham Pages lifecycle", () => {
     expect(denied.status).toBe(403);
     const wrongUser = await run("https://pages.arham.im/", { headers: { "x-pages-local-user": "other@example.com" } });
     expect(wrongUser.status).toBe(403);
+    const dashboardAsset = await run("https://pages.arham.im/_pages/dashboard.js", { headers: ownerHeaders });
+    expect(dashboardAsset.status).toBe(200);
+    expect(dashboardAsset.headers.get("cache-control")).toBe("private, no-store");
 
     const { token, tokenId } = await login();
     const bearer = { authorization: `Bearer ${token}` };
@@ -175,20 +203,54 @@ describe("Arham Pages lifecycle", () => {
     expect(first.name).toBe("Systems report");
     expect(first.revision).toBe(1);
     expect(first.id).toMatch(/^[0-9a-f-]{36}$/u);
-    expect(first.url).toMatch(/^https:\/\/[A-Z0-9]{6}\.pages\.arham\.im$/u);
+    expect(first.url).toMatch(/^https:\/\/pages\.arham\.im\/p\/[A-Z0-9]{6}\/$/u);
 
-    const pageRoot = await run(`${first.url}/`, { headers: ownerHeaders });
+    const canonical = await run(first.url.slice(0, -1), { headers: ownerHeaders });
+    expect(canonical.status).toBe(308);
+    expect(canonical.headers.get("location")).toBe(first.url);
+
+    const pageRoot = await run(first.url, { headers: ownerHeaders });
     expect(pageRoot.status).toBe(200);
     expect(pageRoot.headers.get("x-pages-revision")).toBe("1");
+    expect(pageRoot.headers.get("content-security-policy")).toBe("frame-ancestors 'none'; object-src 'none'");
+    expect(pageRoot.headers.get("permissions-policy")).toContain("camera=()");
+    expect(pageRoot.headers.get("referrer-policy")).toBe("same-origin");
+    expect(pageRoot.headers.get("x-robots-tag")).toBe("noindex, nofollow, noarchive");
     expect(await pageRoot.text()).toContain("Revision one");
-    const nested = await run(`${first.url}/assets/site.css`, { headers: ownerHeaders });
+    const nested = await run(`${first.url}assets/site.css`, { headers: ownerHeaders });
     expect(nested.status).toBe(200);
     expect(await nested.text()).toBe(cssV1);
+
+    const rootRelative = await run("https://pages.arham.im/assets/site.css?theme=dark", {
+      headers: { ...ownerHeaders, referer: first.url },
+    });
+    expect(rootRelative.status).toBe(307);
+    expect(rootRelative.headers.get("location")).toBe(`${first.url}assets/site.css?theme=dark`);
+    expect(rootRelative.headers.get("cache-control")).toBe("private, no-store");
+    expect(rootRelative.headers.get("vary")).toBe("Referer");
+    expect(await (await run(rootRelative.headers.get("location")!, { headers: ownerHeaders })).text()).toBe(cssV1);
+
+    const rootLink = await run("https://pages.arham.im/", {
+      headers: { ...ownerHeaders, referer: `${first.url}reports/current/` },
+    });
+    expect(rootLink.status).toBe(307);
+    expect(rootLink.headers.get("location")).toBe(first.url);
+
+    const crossOriginReferrer = await run("https://pages.arham.im/assets/site.css", {
+      headers: { ...ownerHeaders, referer: "https://evil.example/p/ABC234/" },
+    });
+    expect(crossOriginReferrer.status).toBe(404);
+
+    const missingReferrer = await run("https://pages.arham.im/assets/site.css", { headers: ownerHeaders });
+    expect(missingReferrer.status).toBe(404);
+    expect((await run("https://ABC234.pages.arham.im/", { headers: ownerHeaders })).status).toBe(404);
 
     await testEnv.CONTENT.put("system/fonts/CommitMono-400-Regular.otf", "font-data", {
       httpMetadata: { contentType: "font/otf" },
     });
-    const font = await run(`${first.url}/_pages/fonts/CommitMono-400-Regular.otf`, { headers: ownerHeaders });
+    const font = await run("https://pages.arham.im/_pages/fonts/CommitMono-400-Regular.otf", {
+      headers: { ...ownerHeaders, referer: first.url },
+    });
     expect(font.status).toBe(200);
     expect(font.headers.get("content-type")).toBe("font/otf");
     expect(new TextDecoder().decode(await font.arrayBuffer())).toBe("font-data");
@@ -240,7 +302,7 @@ describe("Arham Pages lifecycle", () => {
 
     const forgedRestore = await run(`https://pages.arham.im/_pages/dashboard/pages/${first.id}/revisions/1/restore`, {
       method: "POST",
-      headers: { ...ownerHeaders, "content-type": "application/x-www-form-urlencoded", origin: first.url },
+      headers: { ...ownerHeaders, "content-type": "application/x-www-form-urlencoded", origin: "https://evil.example" },
       body: "restore=true",
     });
     expect(forgedRestore.status).toBe(403);
@@ -251,7 +313,7 @@ describe("Arham Pages lifecycle", () => {
       body: "{}",
     });
     expect((await restored.json<{ page: { revision: number } }>()).page.revision).toBe(3);
-    const restoredView = await run(`${first.url}/`, { headers: ownerHeaders });
+    const restoredView = await run(first.url, { headers: ownerHeaders });
     expect(restoredView.headers.get("x-pages-revision")).toBe("3");
     expect(await restoredView.text()).toContain("Revision one");
 
@@ -369,12 +431,12 @@ describe("Arham Pages lifecycle", () => {
     }), { ...testEnv, CONTENT: failingContent });
     expect(failedDelete.status).toBe(500);
     expect(await testEnv.DB.prepare("SELECT deleting FROM pages WHERE id = ?").bind(first.id).first("deleting")).toBe(1);
-    expect((await run(`${first.url}/`, { headers: ownerHeaders })).status).toBe(404);
+    expect((await run(first.url, { headers: ownerHeaders })).status).toBe(404);
 
     const deleted = await run(`https://pages.arham.im/_pages/api/pages/${first.id}`, { method: "DELETE", headers: bearer });
     expect(deleted.status).toBe(200);
     expect((await testEnv.CONTENT.list({ prefix: `pages/${first.id}/` })).objects).toHaveLength(0);
-    expect((await run(`${first.url}/`, { headers: ownerHeaders })).status).toBe(404);
+    expect((await run(first.url, { headers: ownerHeaders })).status).toBe(404);
 
     const revoked = await run(`https://pages.arham.im/_pages/dashboard/tokens/${tokenId}`, {
       method: "DELETE",
